@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+  small, .muted { color: var(--attic-muted); }
+  body { max-width: 560px; margin: 0 auto; } form { display: grid; gap: 16px; } label { display: grid; gap: 5px; } form button { justify-self: start; background: var(--attic-accent); color: var(--attic-on-accent); } h1 { font-size: 24px; }
+</style>
+<h1></h1>
+<form></form>
+<p role="status"></p>
+<script>
+  const form = document.querySelector("form"), state = document.querySelector("p");
+  attic.context().then(({ data }) => {
+    document.querySelector("h1").textContent = data.title;
+    form.append(...data.questions.map((q) => {
+      const label = document.createElement("label");
+      label.append(q, Object.assign(document.createElement("input"), { maxLength: 2000 }));
+      return label;
+    }), Object.assign(document.createElement("button"), { textContent: "Send" }));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await attic.visitor.answer([...form.querySelectorAll("input")].map((i) => i.value));
+        form.remove();
+        state.textContent = "Thank you, your answer has been sent.";
+      } catch (x) { state.textContent = x.message; }
+    };
+  });
+</script>

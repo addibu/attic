@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  button.main { border-color: var(--attic-accent); background: var(--attic-accent); color: var(--attic-on-accent); }
+  button:disabled { opacity: .5; cursor: default; }
+</style>
+<!-- Shown once, right after the person enables the extension. It stays available in Settings > Extensions. -->
+<p>Add the sites to follow. You can change them later.</p>
+<ul></ul>
+<button id="add">Follow a feed</button> <button id="done" class="main" disabled>Done</button>
+<script>
+  const $ = (s) => document.querySelector(s);
+  async function show() {
+    const feeds = await attic.connections.list();
+    $("ul").replaceChildren(...feeds.map((f) => Object.assign(document.createElement("li"), { textContent: f.name })));
+    $("#done").disabled = !feeds.length;
+  }
+  $("#add").onclick = async () => { await attic.connections.add("feed"); show(); };
+  // The background task, which reads the feeds, starts from here.
+  $("#done").onclick = () => attic.setup.done();
+  show();
+</script>

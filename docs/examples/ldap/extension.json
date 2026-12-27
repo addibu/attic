@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "name": "Annuaire LDAP",
+  "version": "1.0.0",
+  "description": "Sign in to Attic with the name and password from the directory (LDAP).",
+  "author": "Attic",
+  "permissions": ["full"],
+  "server": { "command": ["node", "server.mjs"], "passwords": true },
+  "contributes": { "pages": [{ "id": "settings", "title": "Annuaire LDAP", "entry": "index.html" }] }
+}

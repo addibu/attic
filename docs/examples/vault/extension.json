@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "name": "Encrypted vault",
+  "version": "1.0.0",
+  "description": "A folder encrypted in your browser: the machine running Attic sees neither the names nor the contents.",
+  "author": "Attic",
+  "permissions": ["files:read", "files:write"],
+  "contributes": { "pages": [{ "id": "vault", "title": "Vault", "entry": "index.html" }] }
+}

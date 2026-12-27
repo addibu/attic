@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); } form { display: grid; gap: 14px; max-width: 34em; } label { display: grid; gap: 4px; }
+  input, select, textarea { box-sizing: border-box; width: 100%; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); } button { justify-self: start; font: inherit; padding: 7px 14px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  .muted { color: var(--attic-muted); } .error { color: #c0392b; } [hidden] { display: none !important; }
+  body { padding: 0; height: 100vh; } iframe { width: 100%; height: 100%; border: 0; } p { padding: 24px; }
+</style>
+<p role="status">Opening…</p>
+<iframe name="office" title="Document" hidden allow="clipboard-read *; clipboard-write *" allowfullscreen></iframe>
+<script>
+  (async () => {
+    const { files: [file] } = await attic.context(), status = document.querySelector("p");
+    const r = await fetch(`/apps/office/open?id=${file.id}`), d = await r.json().catch(() => ({ error: "The program is not responding." }));
+    if (!r.ok) { status.textContent = d.error; return; }
+    // The token travels in a form, not in the address: it doesn't end up in histories or logs.
+    const form = Object.assign(document.createElement("form"), { method: "post", action: d.url, target: "office", hidden: true });
+    for (const [name, value] of [["access_token", d.token], ["access_token_ttl", d.ttl]]) form.append(Object.assign(document.createElement("input"), { name, value }));
+    document.body.append(form);
+    status.hidden = true; document.querySelector("iframe").hidden = false;
+    form.submit();
+  })();
+</script>

@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "name": "Count words",
+  "version": "1.0.0",
+  "description": "Words, characters and reading time of the selected text files.",
+  "author": "Attic",
+  "permissions": [],
+  "contributes": {
+    "actions": [{ "id": "count", "title": "Count words", "entry": "index.html", "fileTypes": [".txt", ".md"] }]
+  },
+  "translations": {
+    "fr": {
+      "Count words": "Compter les mots",
+      "Words, characters and reading time of the selected text files.": "Mots, caractères et temps de lecture des fichiers texte choisis."
+    }
+  }
+}

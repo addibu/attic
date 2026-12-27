@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 24px; font: 15px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+</style>
+<ul></ul>
+<script>
+  // `files` contains the files the person ran the action on.
+  attic.context().then(async ({ files }) => {
+    for (const file of files) {
+      const text = await (await attic.files.read(file.id)).text();
+      const line = document.createElement("li");
+      line.textContent = `${file.name}: ${text.length} characters`;
+      document.querySelector("ul").append(line);
+    }
+  });
+</script>

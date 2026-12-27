@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="style.css">
+<script src="/sdk/v1.js"></script>
+<header><h1>Contacts</h1><button id="phone">Connect a phone</button></header>
+<section id="devices" hidden></section>
+<form><input name="who" placeholder="Name" aria-label="Name" required><input name="phone" type="tel" placeholder="Phone" aria-label="Phone"><input name="email" type="email" placeholder="Email address" aria-label="Email address"><button>Add</button></form>
+<ul id="list"></ul>
+<script src="page.js"></script>
+<script>
+  async function draw() {
+    const { contacts } = await app("GET", "contacts");
+    $("#list").replaceChildren(...contacts.map((c) => el("li", "", {}, el("strong", c.name), el("span", c.phone), el("span", c.email),
+      el("button", "Delete", { onclick: () => confirm(`Delete “${c.name}”?`) && run(async () => { await app("POST", "remove", { kind: "contacts", file: c.file }); await draw(); }) }))));
+  }
+  $("form").onsubmit = (e) => { e.preventDefault(); const f = e.target; run(async () => { await app("POST", "contacts", { name: f.who.value, phone: f.phone.value, email: f.email.value }); f.reset(); await draw(); }); };
+  run(draw); setInterval(() => document.hidden || run(draw), 15_000);
+</script>

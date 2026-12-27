@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "name": "Notes",
+  "version": "1.0.0",
+  "description": "Short notes, saved as you type.",
+  "author": "Attic",
+  "permissions": ["files:write"],
+  "contributes": { "pages": [{ "id": "notes", "title": "Notes", "entry": "index.html" }] }
+}

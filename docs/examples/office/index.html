@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); } form { display: grid; gap: 14px; max-width: 34em; } label { display: grid; gap: 4px; }
+  input, select, textarea { box-sizing: border-box; width: 100%; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); } button { justify-self: start; font: inherit; padding: 7px 14px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  .muted { color: var(--attic-muted); } .error { color: #c0392b; } [hidden] { display: none !important; }
+
+</style>
+<p>You need an office server that speaks WOPI, installed by you. Documents then open in Attic, for several people at once.</p>
+<form>
+  <label>Address of the office server<input name="office" type="url" placeholder="https://office.example.org" required></label>
+  <label>Address of Attic, as seen from that server<input name="attic" type="url" required></label>
+  <button>Check and save</button><p role="status" class="muted"></p>
+</form>
+<script>
+  const f = document.querySelector("form"), say = (t) => { document.querySelector("[role=status]").textContent = t; };
+  const config = async (options) => { const r = await fetch("/apps/office/config", options), d = await r.json(); if (!r.ok) throw new Error(d.error); return d; };
+  config().then((c) => { f.office.value = c.office; f.attic.value = c.attic || location.origin; }, (e) => say(e.message));
+  f.onsubmit = async (e) => { e.preventDefault(); say("Checking…"); try { await config({ method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(f))) }); say("The server answers. Open a document to try it."); } catch (e) { say(e.message); } };
+</script>

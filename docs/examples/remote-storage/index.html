@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); } form { display: grid; gap: 14px; max-width: 34em; } label { display: grid; gap: 4px; }
+  input, select, textarea { box-sizing: border-box; width: 100%; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); } button { justify-self: start; font: inherit; padding: 7px 14px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  .muted { color: var(--attic-muted); } .error { color: #c0392b; } [hidden] { display: none !important; }
+  ul { list-style: none; padding: 0; } li { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--attic-border); } li div { flex: 1 1 200px; }
+</style>
+<ul></ul>
+<form>
+  <label>Folder name in Attic<input name="name" required></label>
+  <label>Address<input name="endpoint" type="url" placeholder="https://s3.example.org" required></label><label>Region<input name="region" placeholder="us-east-1"></label>
+  <label>Bucket<input name="bucket" required></label><label>Access key<input name="key" autocomplete="off" required></label><label>Secret key<input name="secret" type="password" autocomplete="off" required></label>
+  <button>Add</button><p role="status" class="muted"></p>
+</form>
+<script>
+  const f = document.querySelector("form"), el = (t, x = "", p = {}) => Object.assign(document.createElement(t), { textContent: x, ...p }), say = (t) => { document.querySelector("[role=status]").textContent = t; };
+  const app = async (method, path, body) => { const r = await fetch(`/apps/remote-storage/${path}`, { method, body: body && JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error ?? `Error ${r.status}`); return d; };
+  const run = async (g, wait) => { say(wait); try { await g(); say(""); } catch (e) { say(e.message); } await draw(); };
+  async function draw() {
+    const { places } = await app("GET", "places");
+    document.querySelector("ul").replaceChildren(...places.map((p) => {
+      const li = el("li"), box = el("div"); box.append(el("strong", p.name), el("br"), el("small", p.error ?? `${p.files} files`, { className: p.error ? "error" : "muted" }));
+      li.append(box, el("button", "Open", { onclick: () => attic.ui.openFolder(p.folder) }), el("button", "Sync", { onclick: () => run(() => app("POST", "sync", { id: p.id }), "Syncing…") }),
+        el("button", "Remove", { onclick: () => confirm(`Remove “${p.name}” from Attic? The files stay in the storage.`) && run(() => app("POST", "remove", { id: p.id }), "") }));
+      return li;
+    }));
+  }
+  f.onsubmit = (e) => { e.preventDefault(); run(async () => { await app("POST", "places", Object.fromEntries(new FormData(f))); f.reset(); }, "Connecting…"); };
+  draw().catch((e) => say(e.message));
+</script>

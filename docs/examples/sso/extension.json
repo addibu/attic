@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "name": "Company sign-in",
+  "version": "1.0.0",
+  "description": "Sign in to Attic with any OpenID Connect service.",
+  "author": "Attic",
+  "permissions": ["full"],
+  "server": { "command": ["node", "server.mjs"], "signIn": [{ "title": "Sign in with your organisation", "path": "login" }] },
+  "contributes": { "pages": [{ "id": "settings", "title": "Company sign-in", "entry": "index.html" }] }
+}

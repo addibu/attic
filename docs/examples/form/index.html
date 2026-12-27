@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+  small, .muted { color: var(--attic-muted); }
+  form { display: grid; gap: 10px; max-width: 520px; margin-bottom: 28px; } label { display: grid; gap: 4px; } form button { justify-self: start; } article { max-width: 760px; padding: 14px 0; border-top: 1px solid var(--attic-border); }
+  h2 { margin: 0; font-size: 16px; } article input { width: 100%; margin: 8px 0; } table { border-collapse: collapse; margin-top: 10px; } th, td { padding: 6px 14px 6px 0; text-align: left; border-bottom: 1px solid var(--attic-border); }
+</style>
+<form>
+  <label>Titre <input name="title" required></label>
+  <label>Questions, one per line <textarea name="questions" rows="4" required></textarea></label>
+  <label>Open for <select name="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="365">one year</option></select></label>
+  <button>Publier</button>
+</form>
+<main></main>
+<script>
+  const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+  const form = document.querySelector("form");
+  const failed = (e) => attic.ui.toast(e.message);
+  // Spreadsheets treat a cell starting with = + - @ as a formula: prevent that.
+  const cell = (v) => `"${String(v ?? "").replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
+
+  async function show(page, { title, questions }) {
+    const box = el("article"), answers = el("div");
+    const load = async () => {
+      const all = await attic.publicPages.answers(page.token);
+      const table = el("table"), head = el("tr");
+      head.append(...["Received on", ...questions].map((q) => el("th", q)));
+      // A visitor can send anything: read only what we expect, and as text.
+      const row = (a) => [new Date(a.created).toLocaleString("en"), ...questions.map((_, n) => String(a.value?.[n] ?? ""))];
+      table.append(head, ...all.map((a) => { const tr = el("tr"); tr.append(...row(a).map((v) => el("td", v))); return tr; }));
+      answers.replaceChildren(table, el("button", "Save as CSV in my files", { onclick: () => attic.files.create(`${title.replaceAll("/", "-")}.csv`, "\ufeff" + [["Received on", ...questions], ...all.map(row)].map((r) => r.map(cell).join(";")).join("\r\n"))
+        .then((f) => attic.ui.toast(`“${f.name}” is in your files.`), failed) }));
+    };
+    box.append(el("h2", title), el("small", page.expires ? `Open until ${new Date(page.expires).toLocaleDateString("en")}` : ""),
+      el("input", "", { value: page.url, readOnly: true, onfocus: (e) => e.target.select(), ariaLabel: "Address to send" }),
+      el("button", `See the answers (${page.answers})`, { onclick: () => load().catch(failed) }), " ",
+      el("button", "Delete", { onclick: async () => { await attic.publicPages.remove(page.token); await attic.storage.remove(`form:${page.token}`); box.remove(); } }), answers);
+    document.querySelector("main").append(box);
+  }
+  async function draw() {
+    document.querySelector("main").replaceChildren();
+    const forms = new Map((await attic.storage.list("form:")).map((f) => [f.key.slice(5), f.value]));
+    for (const page of await attic.publicPages.list()) if (forms.has(page.token)) show(page, forms.get(page.token));
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const data = { title: form.elements.title.value.trim(), questions: form.elements.questions.value.split("\n").map((q) => q.trim()).filter(Boolean) };
+    try {
+      const page = await attic.publicPages.create({ page: "answer", data, days: Number(form.days.value) });
+      await attic.storage.set(`form:${page.token}`, data);
+      form.reset();
+      draw();
+    } catch (x) { failed(x); }
+  };
+  draw();
+</script>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+  small, .muted { color: var(--attic-muted); }
+  body { padding: 14px 16px; } header { display: flex; gap: 8px; margin-bottom: 8px; } ul { list-style: none; margin: 0; padding: 0; } li { padding: 9px 0; border-bottom: 1px solid var(--attic-border); }
+  li button { padding: 0; border: 0; color: var(--attic-text); font-weight: 600; text-align: left; } li.read button { font-weight: 400; color: var(--attic-muted); } small { display: block; }
+</style>
+<script src="feeds.js"></script>
+<header><button id="add">Follow a feed</button><button id="all">Mark all as read</button></header>
+<p class="muted" role="status"></p>
+<ul></ul>
+<details><summary>Followed feeds</summary><ul id="feeds"></ul></details>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+  let articles = [], read = new Set();
+
+  const markRead = async (ids) => {
+    // Only remember what is still in a feed, so the list does not grow forever.
+    read = new Set([...read, ...ids].filter((id) => articles.some((a) => a.id === id)));
+    await attic.storage.set("read", [...read]);
+    await count();
+    draw();
+  };
+  function draw() {
+    $("ul").replaceChildren(...articles.slice(0, 100).map((a) => {
+      const li = el("li", "", { className: read.has(a.id) ? "read" : "" });
+      li.append(el("button", a.title, { onclick: async () => { await markRead([a.id]); if (a.link) attic.ui.openLink(a.link).catch((e) => attic.ui.toast(e.message)); } }),
+        el("small", [a.feed, a.date && new Date(a.date).toLocaleDateString("en", { day: "numeric", month: "long" })].filter(Boolean).join(", ")));
+      return li;
+    }));
+  }
+  async function load() {
+    const feeds = await attic.connections.list();
+    const stored = await Promise.all(feeds.map((f) => attic.storage.get(`feed:${f.id}`)));
+    read = new Set(await attic.storage.get("read"));
+    articles = feeds.flatMap((f, n) => (stored[n]?.articles ?? []).map((a) => ({ ...a, feed: f.name }))).sort((a, b) => b.date - a.date);
+    $("p").textContent = !feeds.length ? "No feeds yet." : stored.map((s, n) => s?.error && `${feeds[n].name}: ${s.error}`).filter(Boolean).join(" ");
+    $("#feeds").replaceChildren(...feeds.map((f) => {
+      const li = el("li", `${f.name} `);
+      li.append(el("button", "Unfollow", { onclick: async () => { await attic.connections.remove(f.id); await attic.storage.remove(`feed:${f.id}`); await count(); load(); } }));
+      return li;
+    }));
+    draw();
+  }
+  $("#add").onclick = async () => {
+    if (!await attic.connections.add("feed")) return;
+    $("p").textContent = "Reading the feed…";
+    await refresh();
+    load();
+  };
+  $("#all").onclick = () => markRead(articles.map((a) => a.id));
+  load();
+</script>

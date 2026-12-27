@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+  small, .muted { color: var(--attic-muted); }
+  header { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; } main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } h2 { font-size: 15px; margin: 0 0 8px; } section { padding: 12px; border-radius: 10px; background: var(--attic-surface); }
+  article { padding: 10px; margin-bottom: 8px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); overflow-wrap: anywhere; } article button { padding: 1px 8px; } @media (max-width: 600px) { main { grid-template-columns: 1fr; } }
+</style>
+<header><select aria-label="Board"></select><button id="new">New board</button><button id="share">Share</button>
+  <form><input name="text" placeholder="New task" aria-label="New task" required> <button>Add</button></form></header>
+<p class="muted" role="status"></p>
+<main></main>
+<script>
+  const columns = ["To do", "In progress", "Done"];
+  const $ = (s) => document.querySelector(s), select = $("select");
+  const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+  const run = async (action) => { try { await action(); } catch (e) { attic.ui.toast(e.message); } await draw(); };
+
+  async function draw() {
+    const spaces = await attic.spaces.list(), wanted = select.value;
+    select.replaceChildren(...spaces.map((s) => el("option", s.name, { value: s.id })));
+    if (spaces.some((s) => s.id === wanted)) select.value = wanted;
+    const space = spaces.find((s) => s.id === select.value);
+    $("#share").hidden = !space?.mine;
+    $("form").hidden = !space;
+    $("p").textContent = space ? `Shared between ${space.members.map((m) => m.name).join(", ")}` : "Create a first board.";
+    const cards = space ? await attic.spaces.entries(space.id, "carte:") : [];
+    $("main").replaceChildren(...(space ? columns : []).map((name, n) => {
+      const box = el("section");
+      box.append(el("h2", name), ...cards.filter((c) => c.value.column === n).map((c) => {
+        const card = el("article", c.value.text), row = el("div");
+        // The version avoids overwriting what someone else has just changed.
+        const move = (to) => run(() => attic.spaces.set(space.id, c.key, { ...c.value, column: to }, c.version));
+        if (n > 0) row.append(el("button", "←", { onclick: () => move(n - 1), ariaLabel: `Vers ${columns[n - 1]}` }));
+        if (n < 2) row.append(el("button", "→", { onclick: () => move(n + 1), ariaLabel: `Vers ${columns[n + 1]}` }));
+        row.append(el("button", "×", { onclick: () => run(() => attic.spaces.remove(space.id, c.key, c.version)), ariaLabel: "Delete" }), el("small", ` ${c.author ?? ""}`));
+        card.append(row);
+        return card;
+      }));
+      return box;
+    }));
+  }
+  $("#new").onclick = () => run(async () => {
+    const s = await attic.spaces.create(`Board of ${new Date().toLocaleDateString("en")}`);
+    select.append(el("option", s.name, { value: s.id }));
+    select.value = s.id;
+  });
+  $("#share").onclick = () => run(() => attic.spaces.invite(select.value));
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    const text = e.target.elements.text.value.trim();
+    e.target.reset();
+    run(() => attic.spaces.set(select.value, `carte:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { text, column: 0 }));
+  };
+  select.onchange = draw;
+  attic.on("spaces", draw);
+  draw();
+</script>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+  small, .muted { color: var(--attic-muted); }
+  li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--attic-border); } ul { padding: 0; max-width: 640px; } li span { flex: 1; }
+  form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+</style>
+<script src="rules.js"></script>
+<p class="muted">A file that arrives gets the tag of every rule whose word is in its name.</p>
+<form><label>Name containing <input name="word" required></label> <label>gets the tag <input name="tag" maxlength="50" required></label> <button>Add the rule</button></form>
+<ul></ul>
+<button id="all">Apply to all my files</button>
+<script>
+  const form = document.querySelector("form"), list = document.querySelector("ul");
+  let rules = [];
+  const save = async () => { await attic.storage.set("rules", rules); draw(); };
+  function draw() {
+    list.replaceChildren(...rules.map((r, n) => {
+      const li = document.createElement("li"), text = document.createElement("span"), remove = document.createElement("button");
+      text.textContent = `“${r.word}” → ${r.tag}`;
+      remove.textContent = "Remove";
+      remove.onclick = () => { rules.splice(n, 1); save(); };
+      li.append(text, remove);
+      return li;
+    }));
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    rules.push({ word: form.word.value.trim(), tag: form.tag.value.trim() });
+    form.reset();
+    save();
+  };
+  document.querySelector("#all").onclick = async () => {
+    try { attic.ui.toast(`${await apply(await attic.files.list())} file(s) tagged.`); } catch (e) { attic.ui.toast(e.message); }
+  };
+  attic.storage.get("rules").then((r) => { rules = r ?? []; draw(); });
+</script>

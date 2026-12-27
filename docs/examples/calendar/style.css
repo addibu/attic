@@ -1,0 +1,9 @@
+body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+header, form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; } h1 { font-size: 18px; margin: 0; min-width: 11em; } h2 { font-size: 15px; }
+small, .muted { color: var(--attic-muted); } .error { color: #c0392b; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; } th { font-weight: 500; text-align: left; color: var(--attic-muted); } td { vertical-align: top; height: 84px; padding: 4px; border: 1px solid var(--attic-border); }
+td.today > small { color: var(--attic-accent); font-weight: 700; } td button { display: block; width: 100%; margin-top: 3px; padding: 2px 6px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: var(--attic-surface); color: inherit; }
+ul { list-style: none; padding: 0; } li { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--attic-border); } li strong { flex: 1; } code { user-select: all; padding: 2px 6px; border-radius: 6px; background: var(--attic-surface); overflow-wrap: anywhere; }
+@media (max-width: 600px) { body { padding: 12px 16px; } td { height: 56px; } }

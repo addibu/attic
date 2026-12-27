@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); } form { display: grid; gap: 14px; max-width: 34em; } label { display: grid; gap: 4px; }
+  input, select, textarea { box-sizing: border-box; width: 100%; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); } button { justify-self: start; font: inherit; padding: 7px 14px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  .muted { color: var(--attic-muted); } .error { color: #c0392b; } [hidden] { display: none !important; }
+  ul { list-style: none; padding: 0; } li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--attic-border); } li span { flex: 1; overflow-wrap: anywhere; }
+</style>
+<script src="vault.js"></script>
+<form id="new" hidden><p>Choose a password for your vault. <strong>If it is lost, nobody will be able to open your files again</strong>, not even the person who manages Attic.</p>
+  <label>Password, at least 12 characters<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><label>Once more<input name="again" type="password" autocomplete="new-password" required></label><button>Create the vault</button></form>
+<form id="open" hidden><label>Vault password<input name="password" type="password" autocomplete="off" required></label><button>Open</button></form>
+<section hidden><p><label>Add files<input type="file" multiple></label></p><ul></ul><p><button id="change">Change the password</button> <button id="close">Close the vault</button></p>
+  <form id="next" hidden><label>Current password<input name="before" type="password" autocomplete="off" required></label><label>New password, at least 12 characters<input name="after" type="password" minlength="12" autocomplete="new-password" required></label><button>Change</button></form></section>
+<p role="status" class="muted"></p>
+<script>
+  const $ = (s) => document.querySelector(s), el = (t, x = "", p = {}) => Object.assign(document.createElement(t), { textContent: x, ...p }), say = (t) => { $("[role=status]").textContent = t; };
+  let key = null, folder, boxFile, box;
+  const run = async (f, wait = "") => { say(wait); try { await f(); say(""); } catch (e) { say(e.message); } };
+  const show = (id) => { for (const s of ["#new", "#open", "section"]) $(s).hidden = s !== id; };
+  async function find() {
+    const all = await attic.files.list();
+    boxFile = all.find((f) => f.name === "vault.json" && f.parentId && !f.owner);
+    folder = boxFile?.parentId;
+    if (boxFile) box = JSON.parse(await attic.files.readText(boxFile.id));
+    return all;
+  }
+  async function draw() {
+    const files = (await find()).filter((f) => f.parentId === folder && f.name.endsWith(Vault.END));
+    const rows = await Promise.all(files.map(async (f) => ({ f, name: await Vault.nameOf(key, f.name).catch(() => null) })));
+    $("ul").replaceChildren(...rows.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")).map(({ f, name }) => {
+      const li = el("li"); li.append(el("span", name ?? "Unreadable file"));
+      if (name) li.append(el("button", "Download", { onclick: () => run(async () => {
+        const bytes = await Vault.openFile(key, f.name, await attic.files.readBytes(f.id)).catch(() => { throw new Error("This file has been damaged or changed."); });
+        const a = el("a", "", { href: URL.createObjectURL(new Blob([bytes])), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      }, "Opening…") }));
+      li.append(el("button", "Trash", { onclick: () => run(async () => { await attic.files.trash([f.id]); await draw(); }) }));
+      return li;
+    }));
+  }
+  $("#new").onsubmit = (e) => { e.preventDefault(); const f = e.target; if (f.password.value !== f.again.value) return say("The two passwords are different.");
+    run(async () => { const v = await Vault.create(f.password.value), dir = await attic.files.createFolder("Vault", null); await attic.files.create("vault.json", JSON.stringify(v.box), dir.id); key = v.key; f.reset(); show("section"); await draw(); }, "Creating…"); };
+  $("#open").onsubmit = (e) => { e.preventDefault(); run(async () => { key = await Vault.open(box, e.target.password.value); e.target.reset(); show("section"); await draw(); }, "Opening…"); };
+  $("input[type=file]").onchange = (e) => run(async () => { for (const file of e.target.files) { const l = await Vault.lockFile(key, file.name, new Uint8Array(await file.arrayBuffer())); await attic.files.create(l.name, new Blob([l.bytes]), folder); } e.target.value = ""; await draw(); }, "Encrypting and uploading…");
+  $("#change").onclick = () => { $("#next").hidden = !$("#next").hidden; };
+  $("#next").onsubmit = (e) => { e.preventDefault(); run(async () => { box = await Vault.change(box, e.target.before.value, e.target.after.value); await attic.files.write(boxFile.id, JSON.stringify(box)); e.target.reset(); e.target.hidden = true; attic.ui.toast("Password changed."); }, "Changing…"); };
+  $("#close").onclick = () => { key = null; $("ul").replaceChildren(); show("#open"); };
+  if (!globalThis.crypto?.subtle) say("The vault needs Attic to be open over https (or on the machine itself).");
+  else run(async () => { await find(); show(boxFile ? "#open" : "#new"); });
+</script>

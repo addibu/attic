@@ -1,0 +1,15 @@
+{
+  "api": 1,
+  "name": "Feeds",
+  "version": "1.0.0",
+  "description": "Follows the sites you choose through their RSS or Atom feed.",
+  "author": "Attic",
+  "permissions": ["connections", "background"],
+  "connections": [{ "id": "feed", "title": "Follow a feed", "description": "Paste the address of an RSS or Atom feed.", "example": "https://example.org/feed.xml" }],
+  "background": { "entry": "feeds.js", "every": 30 },
+  "contributes": {
+    "setup": { "title": "Your first feeds", "entry": "setup.html" },
+    "topbar": [{ "id": "articles", "title": "Feeds", "entry": "index.html", "icon": "feeds.svg" }],
+    "widgets": [{ "id": "latest", "title": "Latest articles", "entry": "index.html" }]
+  }
+}

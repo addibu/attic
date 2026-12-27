@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+  small, .muted { color: var(--attic-muted); }
+  html, body { height: 100%; box-sizing: border-box; } main { display: grid; grid-template-columns: minmax(130px, 220px) 1fr; gap: 20px; height: 100%; } nav { overflow: auto; } nav button { display: block; width: 100%; border: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--attic-text); }
+  nav button[aria-current] { background: var(--attic-surface); font-weight: 600; } section { display: grid; grid-template-rows: 1fr auto; gap: 10px; } textarea { width: 100%; resize: none; font-size: 16px; }
+</style>
+<main>
+  <nav><button id="new" style="color: var(--attic-accent)">New note</button><div></div></nav>
+  <section><textarea aria-label="Note text" placeholder="Write here…"></textarea>
+    <p><button id="file">Save in my files</button> <button id="remove">Delete</button> <small role="status"></small></p></section>
+</main>
+<script>
+  const $ = (s) => document.querySelector(s), area = $("textarea");
+  let notes = [], current, timer;
+  const title = (n) => n.text.trim().split("\n")[0].slice(0, 60) || "Empty note";
+  function draw() {
+    $("nav div").replaceChildren(...notes.sort((a, b) => b.changed - a.changed).map((n) => {
+      const b = document.createElement("button");
+      b.textContent = title(n);
+      if (n === current) b.setAttribute("aria-current", "true");
+      b.onclick = () => open(n);
+      return b;
+    }));
+  }
+  function open(n) { flush(); current = n; area.value = n.text; draw(); }
+  const create = () => { const n = { id: crypto.getRandomValues(new Uint32Array(2)).join(""), text: "", changed: Date.now() }; notes.push(n); open(n); area.focus(); };
+  async function save(n) {
+    try { await attic.storage.set(`note:${n.id}`, n); $("small").textContent = "Saved"; } catch (e) { $("small").textContent = e.message; }
+  }
+  /** Writes whatever was pending right away. */
+  function flush() { if (timer) { clearTimeout(timer); timer = 0; save(current); } }
+  area.oninput = () => {
+    current.text = area.value;
+    current.changed = Date.now();
+    $("small").textContent = "";
+    clearTimeout(timer);
+    timer = setTimeout(flush, 500);
+    draw();
+  };
+  $("#new").onclick = create;
+  $("#remove").onclick = async () => {
+    clearTimeout(timer); timer = 0;
+    await attic.storage.remove(`note:${current.id}`);
+    notes = notes.filter((n) => n !== current);
+    if (notes.length) open(notes[0]); else create();
+  };
+  $("#file").onclick = async () => {
+    try { const f = await attic.files.create(`${title(current).replaceAll("/", "-")}.md`, current.text); attic.ui.toast(`“${f.name}” is in your files.`); } catch (e) { attic.ui.toast(e.message); }
+  };
+  attic.storage.list("note:").then((all) => { notes = all.map((x) => x.value); if (notes.length) { draw(); open(notes[0]); } else create(); });
+</script>

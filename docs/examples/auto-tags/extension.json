@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "name": "Automatic tags",
+  "version": "1.0.0",
+  "description": "Tags files as they arrive, following your rules.",
+  "author": "Attic",
+  "permissions": ["files:read", "files:write", "background"],
+  "background": { "entry": "rules.js", "on": ["files"] },
+  "contributes": { "pages": [{ "id": "rules", "title": "Tags", "entry": "index.html" }] }
+}

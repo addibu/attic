@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "name": "CSV table",
+  "version": "1.0.0",
+  "description": "Shows CSV files as a table.",
+  "author": "Attic",
+  "contributes": {
+    "viewers": [{ "id": "table", "title": "Table", "entry": "index.html", "fileTypes": [".csv"] }]
+  },
+  "translations": {
+    "fr": {
+      "CSV table": "Tableau CSV",
+      "Shows CSV files as a table.": "Affiche les fichiers CSV sous forme de tableau.",
+      "Table": "Tableau"
+    }
+  }
+}

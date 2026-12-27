@@ -1,0 +1,241 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 4px 32px 32px; font: 14px/1.45 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button, select { height: 36px; padding: 0 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); color: var(--attic-accent); font: inherit; font-weight: 500; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--attic-surface); } button:disabled, select:disabled { opacity: .5; cursor: default; } select { appearance: none; padding-right: 32px; color: var(--attic-text); background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 17px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 12px center / 5px 5px no-repeat, var(--attic-background); }
+  :focus-visible { outline: 2px solid var(--attic-accent); outline-offset: 2px; }
+  .primary, .primary:hover:not(:disabled) { border-color: transparent; background: var(--attic-accent); color: var(--attic-on-accent); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 20px; } .tools label { display: flex; align-items: center; gap: 8px; }
+  [hidden] { display: none !important; }
+  #state { margin: 0; font-size: 16px; font-weight: 600; } #detail { margin: 2px 0 0; color: var(--attic-muted); }
+  progress { appearance: none; display: block; width: 100%; max-width: 520px; height: 8px; margin: 12px 0 6px; border: 0; border-radius: 4px; overflow: hidden; background: var(--attic-border); }
+  progress::-webkit-progress-bar { background: var(--attic-border); } progress::-webkit-progress-value { background: var(--attic-accent); transition: width .2s; } progress::-moz-progress-bar { background: var(--attic-accent); }
+
+  main section { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0 16px; padding: 16px 0; border-top: 1px solid var(--attic-border); content-visibility: auto; contain-intrinsic-size: auto 150px; }
+  .face { display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; border-radius: 8px; background: var(--attic-surface); color: var(--attic-muted); font-size: 12px; font-weight: 600; } .face img { width: 100%; height: 100%; object-fit: cover; }
+  h2 { margin: 0 0 4px; color: var(--attic-muted); font-size: 13px; font-weight: 400; } .where b { font-weight: 500; } .where small { color: var(--attic-muted); font-size: 13px; font-weight: 400; }
+  ul { margin: 0; padding: 0; list-style: none; } li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 4px 0; }
+  .keep { display: flex; align-items: center; gap: 7px; flex: none; width: 92px; color: var(--attic-muted); cursor: pointer; } .keep input { width: 16px; height: 16px; margin: 0; accent-color: var(--attic-accent); } .keep:has(:checked) { color: var(--attic-text); font-weight: 600; }
+  .where { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; } .where small { display: block; }
+  .acts { display: flex; flex-wrap: wrap; gap: 4px; margin-right: -11px; } li button { height: 32px; padding: 0 11px; border-color: transparent; }
+
+  main.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start; }
+  .grid section { display: block; padding: 0 14px 10px; overflow: hidden; border: 1px solid var(--attic-border); border-radius: 10px; contain-intrinsic-size: auto 380px; }
+  .grid .face { width: calc(100% + 28px); height: 170px; margin: 0 -14px 12px; border-radius: 0; font-size: 20px; } .grid .where { flex-basis: calc(100% - 110px); } .grid li { padding: 8px 0; } .grid li + li { border-top: 1px solid var(--attic-border); }
+
+  dialog { width: min(440px, calc(100vw - 32px)); margin: 48px auto auto; padding: 22px; border: 1px solid var(--attic-border); border-radius: 12px; background: var(--attic-background); color: inherit; } dialog::backdrop { background: rgb(0 0 0 / .5); }
+  dialog h2 { color: inherit; font-size: 17px; font-weight: 600; } dialog p { margin: 10px 0; } dialog div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  @media (max-width: 600px) { body { margin: 4px 16px 96px; } main:not(.grid) section { grid-template-columns: minmax(0, 1fr); } main:not(.grid) .face { display: none; } .tools .primary, .tools label { flex: 1 0 100%; } .tools button, .tools select { flex: 1; } .tools label { order: 1; } button, select { height: 40px; } main:not(.grid) .acts { flex: 1 0 100%; margin: -4px 0 0 93px; } li button { height: 36px; } }
+  @media (prefers-reduced-motion: reduce) { progress::-webkit-progress-value { transition: none; } }
+</style>
+<p id="state" role="status"></p>
+<p id="detail"></p>
+<progress hidden></progress>
+<div class="tools">
+  <button id="all" class="primary" hidden></button>
+  <button id="view" hidden></button>
+  <label hidden><span></span><select id="rule"></select></label>
+  <button id="again"></button>
+</div>
+<main></main>
+<button id="more" hidden></button>
+<dialog aria-labelledby="ask"><h2 id="ask"></h2><p></p><p></p><div><button id="no"></button><button id="yes" class="primary"></button></div></dialog>
+<script type="module">
+  const { language } = await attic.context();
+  const t = (en, fr) => (language === "fr" ? fr : en);
+  document.documentElement.lang = language;
+  const $ = (s) => document.querySelector(s);
+  const main = $("main"), bar = $("progress"), dialog = $("dialog");
+  const make = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
+  const number = (n) => new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(n);
+  const size = (o) => {
+    const [n, unit] = o < 1e3 ? [o, t("B", "o")] : o < 1e6 ? [o / 1e3, t("KB", "Ko")] : o < 1e9 ? [o / 1e6, t("MB", "Mo")] : [o / 1e9, t("GB", "Go")];
+    return `${number(n)} ${unit}`;
+  };
+  const date = (d) => new Date(d).toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
+  const copies = (n) => t(`${number(n)} cop${n === 1 ? "y" : "ies"}`, `${number(n)} copie${n > 1 ? "s" : ""}`);
+
+  const PAGE = 100;
+  let files = new Map(), groups = [], limit = PAGE, busy = false, again = false, unread = 0;
+  let { view = "list", rule = "old" } = (await attic.storage.get("choices").catch(() => null)) ?? {};
+  /** The copy the person chose to keep, by group. */
+  const chosen = new Map();
+  /** What each file was found identical to, so that coming back does not read everything again: id → [state, group]. */
+  let known = new Map(Object.entries((await attic.storage.get("known").catch(() => null)) ?? {}));
+  const stateOf = (f) => `${f.size}|${f.modified}`;
+
+  // --- Searching ---
+  /** Same content, compared piece by piece so that large files do not fill the memory. */
+  async function same(a, b) {
+    if (a.size !== b.size) return false;
+    for (let at = 0; at < a.size; at += 4e6) {
+      const [x, y] = (await Promise.all([a, b].map((f) => f.slice(at, at + 4e6).arrayBuffer()))).map((d) => new Uint8Array(d));
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    }
+    return true;
+  }
+  /** Splits files of the same size into groups with the same content. */
+  async function split(list, step) {
+    const found = new Map(), read = new Map();
+    const content = (f) => { if (!read.has(f.id)) read.set(f.id, attic.files.read(f.id)); return read.get(f.id); };
+    const put = (key, f) => { if (found.has(key)) found.get(key).push(f); else found.set(key, [f]); known.set(f.id, [stateOf(f), key]); };
+    const fresh = [];
+    for (const f of list) { const k = known.get(f.id); if (k?.[0] === stateOf(f)) put(k[1], f); else fresh.push(f); }
+    for (const f of fresh) {
+      let key = null;
+      try {
+        const mine = await content(f);
+        for (const [k, [other]] of found) if (await same(await content(other), mine)) { key = k; break; }
+        put(key ?? `${f.id}@${stateOf(f)}`, f);
+      } catch { unread++; }
+      step(f);
+    }
+    return [...found].filter(([, g]) => g.length > 1).map(([key, files]) => ({ key, files }));
+  }
+  async function search() {
+    files = new Map((await attic.files.list()).map((f) => [f.id, f]));
+    const alike = [...Map.groupBy([...files.values()].filter((f) => f.kind !== "folder" && f.size), (f) => f.size).values()].filter((g) => g.length > 1);
+    const candidates = new Set(alike.flat().map((f) => f.id));
+    for (const id of known.keys()) if (!candidates.has(id)) known.delete(id);
+    const todo = alike.flat().filter((f) => known.get(f.id)?.[0] !== stateOf(f));
+    const total = todo.reduce((n, f) => n + f.size, 0);
+    let done = 0, bytes = 0;
+    unread = 0;
+    const found = [], queue = [...alike];
+    const step = (f) => { done++; bytes += f.size; wait(t("Comparing files…", "Comparaison des fichiers…"), t(`${number(done)} of ${number(todo.length)} (${size(bytes)} of ${size(total)})`, `${number(done)} sur ${number(todo.length)} (${size(bytes)} sur ${size(total)})`), bytes / total); };
+    if (todo.length) wait(t("Comparing files…", "Comparaison des fichiers…"), t(`${number(todo.length)} files to read (${size(total)})`, `${number(todo.length)} fichiers à lire (${size(total)})`), 0);
+    // Several at once: small files spend most of their time waiting for the server.
+    await Promise.all([1, 2, 3].map(async () => { for (let g; (g = queue.shift()); ) found.push(...await split(g, step)); }));
+    groups = found.sort((a, b) => b.files[0].size * (b.files.length - 1) - a.files[0].size * (a.files.length - 1));
+    // Too large to be kept? Then the next visit reads the files again.
+    if (todo.length) attic.storage.set("known", Object.fromEntries(known)).catch(() => {});
+  }
+  function wait(title, detail, part) {
+    if ($("#state").textContent !== title) $("#state").textContent = title;
+    $("#detail").textContent = detail;
+    bar.hidden = false; bar.setAttribute("aria-label", title);
+    if (part === null) bar.removeAttribute("value"); else bar.value = part;
+  }
+
+  // --- Showing ---
+  const mine = (f) => !f.owner;
+  /** The copy that stays. Files shared by someone else are theirs: never counted as ours, never deleted for us. */
+  function kept(g) {
+    const own = g.files.filter(mine), choice = own.find((f) => f.id === chosen.get(g.key));
+    const way = rule === "new" ? -1 : 1;
+    return choice ?? own.sort((a, b) => way * a.modified.localeCompare(b.modified) || a.name.length - b.name.length || a.name.localeCompare(b.name))[0];
+  }
+  const extra = () => groups.flatMap((g) => { const k = kept(g); return g.files.filter((f) => mine(f) && f !== k); });
+  const weight = (list) => list.reduce((n, f) => n + f.size, 0);
+  function place(f) {
+    const path = [];
+    for (let p = files.get(f.parentId); p; p = files.get(p.parentId)) path.unshift(p.name);
+    return [f.owner ? t(`Shared by ${f.owner}`, `Partagé par ${f.owner}`) : t("My files", "Mes fichiers"), ...path].join(" › ");
+  }
+  const seen = new IntersectionObserver((all) => all.forEach(async ({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    seen.unobserve(target);
+    const url = URL.createObjectURL(await attic.files.read(target.dataset.id).catch(() => new Blob()));
+    const img = make("img", { alt: "" });
+    img.onload = () => { target.replaceChildren(img); URL.revokeObjectURL(url); };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  }), { rootMargin: "300px" });
+
+  function card(g) {
+    const keep = kept(g), first = keep ?? g.files[0];
+    const face = make("div", { className: "face", ariaHidden: "true" }, (/\.([a-z0-9]{1,5})$/i.exec(first.name)?.[1] ?? "?").toUpperCase());
+    if (first.kind === "image" && first.size < 3e7) { face.dataset.id = first.id; seen.observe(face); }
+    const several = g.files.filter(mine).length > 1;
+    const list = make("ul", {}, ...[...g.files].sort((a, b) => (b === keep) - (a === keep)).map((f) => {
+      const li = make("li");
+      if (several && mine(f)) {
+        const input = make("input", { type: "radio", name: g.key, checked: f === keep, disabled: busy, ariaLabel: t(`Keep ${f.name}, in ${place(f)}`, `Garder ${f.name}, dans ${place(f)}`) });
+        input.onchange = () => { chosen.set(g.key, f.id); show(); [...document.getElementsByName(g.key)].find((x) => x.checked)?.focus(); };
+        li.append(make("label", { className: "keep" }, input, f === keep ? t("Kept", "Gardé") : t("Keep", "Garder")));
+      }
+      li.append(make("span", { className: "where" }, make("b", {}, f.name), make("small", {}, `${place(f)}, ${date(f.modified)}`)));
+      const acts = make("span", { className: "acts" });
+      acts.append(make("button", { textContent: t("Show location", "Voir l’emplacement"), ariaLabel: t(`Show the location of ${f.name}, in ${place(f)}`, `Voir l’emplacement de ${f.name}, dans ${place(f)}`), onclick: () => attic.ui.showFile(f.id).catch(fail) }));
+      if (mine(f)) acts.append(make("button", { textContent: t("Delete", "Supprimer"), disabled: busy, ariaLabel: t(`Move ${f.name}, in ${place(f)}, to the trash`, `Mettre ${f.name}, dans ${place(f)}, à la corbeille`), onclick: () => remove([f]) }));
+      li.append(acts);
+      return li;
+    }));
+    return make("section", {}, face, make("div", {}, make("h2", {}, t(`${number(g.files.length)} copies of ${size(first.size)}`, `${number(g.files.length)} exemplaires de ${size(first.size)}`)), list));
+  }
+  function show() {
+    const spare = extra();
+    if (!busy) {
+      bar.hidden = true;
+      $("#state").textContent = !groups.length ? t("No duplicates.", "Aucun doublon.") : spare.length ? t(`${copies(spare.length)} to spare, ${size(weight(spare))} to free`, `${copies(spare.length)} en trop, ${size(weight(spare))} à libérer`)
+        : t("The only duplicates are in files other people share.", "Les seuls doublons sont dans des fichiers partagés par d’autres.");
+      $("#detail").textContent = unread ? t(`${number(unread)} file${unread > 1 ? "s" : ""} could not be read. Search again to retry.`, `${number(unread)} fichier${unread > 1 ? "s n’ont pas pu être lus" : " n’a pas pu être lu"}. Relancez la recherche pour réessayer.`) : "";
+    }
+    $("#all").hidden = !spare.length; $("label").hidden = !spare.length; $("#view").hidden = !groups.length;
+    for (const e of document.querySelectorAll("#all, #rule, #again")) e.disabled = busy;
+    $("#view").textContent = view === "grid" ? t("Show as list", "Afficher en liste") : t("Show as grid", "Afficher en grille");
+    main.className = view;
+    seen.disconnect();
+    main.replaceChildren(...groups.slice(0, limit).map(card));
+    $("#more").hidden = groups.length <= limit;
+  }
+  const fail = (e) => { bar.hidden = true; $("#state").textContent = t("Something went wrong.", "Quelque chose n’a pas marché."); $("#detail").textContent = e.message; };
+
+  // --- Doing ---
+  /** One thing at a time. If the list changes meanwhile, search again afterwards. */
+  async function run(work) {
+    if (busy) { again = true; return; }
+    busy = true; show();
+    let error = null;
+    try { await work?.(); do { again = false; await search(); } while (again); } catch (e) { error = e; }
+    busy = false; show();
+    if (error) fail(error);
+  }
+  function remove(list) {
+    return run(async () => {
+      const title = t("Moving to the trash…", "Mise à la corbeille…");
+      wait(title, "", 0);
+      // The page may have been open for a while: only touch what is still as it was when compared.
+      const now = new Map((await attic.files.list()).map((f) => [f.id, f]));
+      const intact = (f) => now.has(f.id) && stateOf(now.get(f.id)) === stateOf(f);
+      const going = new Set(list.map((f) => f.id));
+      const safe = list.filter((f) => intact(f) && (list.length === 1 || groups.find((g) => g.files.includes(f)).files.some((o) => !going.has(o.id) && mine(o) && intact(o))));
+      for (let i = 0; i < safe.length; i += 50) {
+        await attic.files.trash(safe.slice(i, i + 50).map((f) => f.id));
+        const n = Math.min(i + 50, safe.length);
+        wait(title, t(`${number(n)} of ${number(safe.length)}`, `${number(n)} sur ${number(safe.length)}`), n / safe.length);
+      }
+      const skipped = list.length - safe.length;
+      attic.ui.toast((safe.length === 1 ? t(`“${safe[0].name}” is in the trash.`, `« ${safe[0].name} » est à la corbeille.`) : t(`${copies(safe.length)} moved to the trash.`, `${copies(safe.length)} à la corbeille.`))
+        + (skipped ? t(` ${number(skipped)} left in place: changed in the meantime.`, ` ${number(skipped)} laissée(s) en place : modifiée(s) entre-temps.`) : ""));
+    });
+  }
+
+  $("#all").textContent = t("Delete all duplicates", "Supprimer tous les doublons");
+  $("#all").onclick = () => {
+    const spare = extra(), [one, two] = dialog.querySelectorAll("p");
+    $("#ask").textContent = t(`Delete ${copies(spare.length)}?`, `Supprimer ${copies(spare.length)} ?`);
+    one.textContent = t("One copy of each file stays in place: the one marked “Kept”.", "Un exemplaire de chaque fichier reste en place : celui marqué « Gardé ».");
+    two.textContent = t(`The others go to the trash, where you can restore them for 30 days. The ${size(weight(spare))} are freed once it is emptied. If one of these copies is shared, other people lose access to it.`, `Les autres vont à la corbeille, où vous pouvez les restaurer pendant 30 jours. Les ${size(weight(spare))} sont libérés quand elle est vidée. Si une de ces copies est partagée, les autres personnes n’y auront plus accès.`);
+    $("#yes").textContent = t("Delete", "Supprimer");
+    $("#yes").onclick = () => { dialog.close(); remove(spare); };
+    dialog.showModal();
+    $("#no").focus();
+  };
+  $("#no").textContent = t("Cancel", "Annuler"); $("#no").onclick = () => dialog.close();
+  $("#again").textContent = t("Search again", "Relancer la recherche"); $("#again").onclick = () => { known = new Map(); run(); };
+  $("#more").textContent = t("Show more", "Afficher la suite"); $("#more").onclick = () => { limit += PAGE; show(); };
+  const save = () => { attic.storage.set("choices", { view, rule }).catch(() => {}); show(); };
+  $("#view").onclick = () => { view = view === "grid" ? "list" : "grid"; save(); };
+  $("label span").textContent = t("Keep", "Garder");
+  $("#rule").append(new Option(t("the oldest", "le plus ancien"), "old"), new Option(t("the newest", "le plus récent"), "new"));
+  $("#rule").value = rule; $("#rule").onchange = (e) => { rule = e.target.value; chosen.clear(); save(); };
+
+  wait(t("Looking for duplicates…", "Recherche des doublons…"), "", null);
+  attic.on("files", () => run());
+  run();
+</script>

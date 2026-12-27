@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  table { border-collapse: collapse; } td, th { padding: 7px 12px; border: 1px solid var(--attic-border); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--attic-surface); }
+</style>
+<table></table>
+<script type="module">
+  import { parse } from "./csv.js";
+  const { files: [file], language } = await attic.context();
+  const rows = parse(await (await attic.files.read(file.id)).text());
+  const table = document.querySelector("table");
+  rows.slice(0, 2000).forEach((cells, n) => {
+    const row = table.insertRow();
+    for (const c of cells) row.appendChild(document.createElement(n ? "td" : "th")).textContent = c;
+  });
+  if (rows.length > 2000) table.createCaption().textContent = language === "fr" ? `2000 premières lignes sur ${rows.length}` : `First 2000 rows of ${rows.length}`;
+</script>

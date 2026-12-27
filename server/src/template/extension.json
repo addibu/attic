@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "name": "NAME",
+  "version": "1.0.0",
+  "description": "Say in one sentence what the extension does.",
+  "author": "Your name",
+  "permissions": [],
+  "contributes": {
+    "actions": [{ "id": "open", "title": "NAME", "entry": "index.html", "fileTypes": [".txt"] }]
+  }
+}

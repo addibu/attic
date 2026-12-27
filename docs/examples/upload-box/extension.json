@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "name": "Drop box",
+  "version": "1.0.0",
+  "description": "An address where other software drops files: scanner, script, automation.",
+  "author": "Attic",
+  "permissions": ["endpoints", "background", "files:write"],
+  "background": { "entry": "receive.js" },
+  "contributes": { "pages": [{ "id": "addresses", "title": "Drop box", "entry": "index.html" }] }
+}

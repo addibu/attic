@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); } form { display: grid; gap: 14px; max-width: 34em; } label { display: grid; gap: 4px; }
+  input, select, textarea { box-sizing: border-box; width: 100%; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); } button { justify-self: start; font: inherit; padding: 7px 14px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  .muted { color: var(--attic-muted); } .error { color: #c0392b; } [hidden] { display: none !important; }
+  main { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 24px; } main > * { min-width: 0; } #list { list-style: none; margin: 0; padding: 0; } #list button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; border-bottom: 1px solid var(--attic-border); color: inherit; overflow: hidden; text-overflow: ellipsis; } #list .new { font-weight: 650; }
+  iframe { width: 100%; height: 60vh; border: 1px solid var(--attic-border); border-radius: 8px; background: #fff; } pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; } h2 { font-size: 18px; margin: 0; } @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+</style>
+<p role="status" class="muted"></p>
+<form id="account" hidden>
+  <p>Many providers ask for an app password, created on their site. Attic keeps it on this machine.</p>
+  <label>Email address<input name="address" type="email" required></label>
+  <label>Password<input name="password" type="password" autocomplete="off" required></label>
+  <label>Incoming server (IMAP)<input name="imapHost" placeholder="imap.example.org" required></label>
+  <label>Outgoing server (SMTP)<input name="smtpHost" placeholder="smtp.example.org" required></label>
+  <button>Connecter</button>
+</form>
+<div id="mail" hidden><p><button id="write">Write</button> <button id="refresh">Refresh</button> <button id="forget">Remove this account</button></p>
+  <main><ul id="list"></ul><section id="view"></section></main></div>
+<script>
+  const $ = (s) => document.querySelector(s), el = (t, x = "", p = {}) => Object.assign(document.createElement(t), { textContent: x, ...p }), say = (t) => { $("[role=status]").textContent = t; };
+  const app = async (method, path, body) => { const r = await fetch(`/apps/mail/${path}`, { method, body: body && JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error ?? `Error ${r.status}`); return d; };
+  const run = async (f, wait = "") => { say(wait); try { await f(); if ($("[role=status]").textContent === wait) say(""); } catch (e) { say(e.message); } };
+  const list = () => run(async () => { const { messages } = await app("GET", "list"); $("#list").replaceChildren(...messages.map((m) => { const li = el("li"), b = el("button", "", { className: m.seen ? "" : "new", onclick: () => { b.className = ""; read(m.uid); } }); b.append(m.from, el("br"), m.subject || "(no subject)", el("br"), el("small", new Date(m.date).toLocaleString("en"), { className: "muted" })); li.append(b); return li; })); if (!messages.length) say("No messages."); }, "Reading…");
+  const read = (uid) => run(async () => {
+    const m = await app("GET", `read?uid=${uid}`), view = $("#view");
+    // Mail is written by strangers: no script, and no image from outside, which would tell them it was read.
+    const body = m.html ? el("iframe", "", { title: "Message", sandbox: "", srcdoc: `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><meta charset="utf-8">${m.html}` }) : el("pre", m.text);
+    view.replaceChildren(el("h2", m.subject || "(no subject)"), el("p", `From ${m.from}`, { className: "muted" }), el("button", "Reply", { onclick: () => compose(m) }), ...m.files.map((f, n) => el("button", `Store “${f.name}” in Attic`, { onclick: () => run(async () => { const k = await app("POST", "keep", { uid, file: n }); attic.ui.toast(`“${k.name}” is in your files.`); }) })), body);
+  }, "Opening…");
+  const compose = (m) => {
+    const f = el("form"); f.innerHTML = `<label>To<input name="to" required></label><label>Subject<input name="subject"></label><label>Message<textarea name="text" rows="12"></textarea></label><button>Send</button>`;
+    if (m) { f.to.value = /<([^>]+)>/.exec(m.from)?.[1] ?? m.from; f.subject.value = /^re ?:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`; }
+    f.onsubmit = (e) => { e.preventDefault(); f.querySelector("button").disabled = true; run(async () => { try { await app("POST", "send", { ...Object.fromEntries(new FormData(f)), reply: m?.reply }); } finally { f.querySelector("button").disabled = false; } $("#view").replaceChildren(); attic.ui.toast("Message sent."); }, "Sending…"); };
+    $("#view").replaceChildren(f);
+  };
+  const start = () => run(async () => { const { address } = await app("GET", "account"); $("#account").hidden = !!address; $("#mail").hidden = !address; if (address) await list(); });
+  $("#account").onsubmit = (e) => { e.preventDefault(); run(async () => { await app("POST", "account", Object.fromEntries(new FormData(e.target))); e.target.reset(); await start(); }, "Connecting…"); };
+  $("#write").onclick = () => compose(); $("#refresh").onclick = list; $("#forget").onclick = () => confirm("Remove this account from Attic? Your email stays with your provider.") && run(async () => { await app("DELETE", "account"); $("#view").replaceChildren(); await start(); });
+  start();
+</script>

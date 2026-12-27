@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "name": "Forms",
+  "version": "1.0.0",
+  "description": "Asks questions to people without an account and keeps their answers.",
+  "author": "Attic",
+  "permissions": ["public", "files:write"],
+  "contributes": {
+    "pages": [{ "id": "my-forms", "title": "Forms", "entry": "index.html" }],
+    "public": [{ "id": "answer", "title": "Form", "entry": "answer.html" }]
+  }
+}

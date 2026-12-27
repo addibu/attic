@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="style.css">
+<script src="/sdk/v1.js"></script>
+<header><button id="prev" aria-label="Previous month">‹</button><h1></h1><button id="next" aria-label="Next month">›</button><button id="phone">Connect a phone</button></header>
+<section id="devices" hidden></section>
+<form><input name="title" placeholder="New event" aria-label="Title" required><input name="place" placeholder="Place" aria-label="Place">
+  <input name="start" type="datetime-local" aria-label="Start" required><input name="hours" type="number" min="0.25" step="0.25" value="1" aria-label="Duration in hours" style="width:5em"> h <button>Add</button></form>
+<table><thead><tr></tr></thead><tbody></tbody></table>
+<script src="page.js"></script>
+<script>
+  let shown = new Date(); shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
+  const utc = (d) => d.toISOString().replace(/[-:]|\.\d+/g, "");
+  const read = (s) => { const m = /(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d\d(Z?))?/.exec(s); return m && (m[6] ? new Date(Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5])) : new Date(m[1], m[2] - 1, m[3], m[4] ?? 0, m[5] ?? 0)); };
+  $("thead tr").append(...["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => el("th", d)));
+  async function draw() {
+    const { events } = await app("GET", "events");
+    $("h1").textContent = shown.toLocaleDateString("en", { month: "long", year: "numeric" });
+    const day = new Date(shown); day.setDate(1 - ((day.getDay() + 6) % 7));
+    const rows = [];
+    do {
+      const row = el("tr");
+      for (let i = 0; i < 7; i++, day.setDate(day.getDate() + 1)) {
+        const key = day.toDateString(), cell = el("td", "", { className: key === new Date().toDateString() ? "today" : "" }, el("small", day.getDate()));
+        cell.append(...events.map((e) => ({ ...e, at: read(e.start) })).filter((e) => e.at?.toDateString() === key).sort((a, b) => a.at - b.at).map((e) => {
+          const hour = e.start.includes("T") ? e.at.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) + " " : "";
+          return el("button", hour + e.title + (e.repeats ? " ↻" : ""), { title: e.place, onclick: () => confirm(`Delete “${e.title}”?`) && run(async () => { await app("POST", "remove", { kind: "calendar", file: e.file }); await draw(); }) });
+        }));
+        row.append(cell);
+      }
+      rows.push(row);
+    } while (day.getMonth() === shown.getMonth());
+    $("tbody").replaceChildren(...rows);
+  }
+  const move = (n) => () => { shown.setMonth(shown.getMonth() + n); run(draw); };
+  $("#prev").onclick = move(-1); $("#next").onclick = move(1);
+  $("form").onsubmit = (e) => { e.preventDefault(); const f = e.target; run(async () => {
+    const start = new Date(f.start.value);
+    await app("POST", "events", { title: f.title.value, place: f.place.value, start: utc(start), end: utc(new Date(+start + f.hours.value * 3_600_000)) });
+    f.reset(); await draw();
+  }); };
+  run(draw); setInterval(() => document.hidden || run(draw), 15_000);
+</script>

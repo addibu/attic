@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--attic-border); border-radius: 8px; background: none; color: var(--attic-accent); cursor: pointer; }
+  input, textarea, select { box-sizing: border-box; font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); }
+  small, .muted { color: var(--attic-muted); }
+  article { max-width: 760px; padding: 12px 0; border-bottom: 1px solid var(--attic-border); } code { display: block; margin: 6px 0 10px; padding: 10px; border-radius: 8px; background: var(--attic-surface); overflow-wrap: anywhere; }
+</style>
+<p class="muted">Anyone who knows an address can drop files of up to 10 MB there. Delete it to close the door.</p>
+<button id="new">New address</button>
+<main></main>
+<script>
+  const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+  async function draw() {
+    document.querySelector("main").replaceChildren(...(await attic.endpoints.list()).map((e) => {
+      const box = el("article");
+      box.append(el("code", `curl -T scan.pdf ${e.url}`), el("button", "Delete", { onclick: async () => { await attic.endpoints.remove(e.token); draw(); } }));
+      return box;
+    }));
+  }
+  document.querySelector("#new").onclick = async () => { await attic.endpoints.create(); draw(); };
+  draw();
+</script>

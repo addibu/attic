@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "name": "Calendar and contacts",
+  "version": "1.0.0",
+  "description": "A calendar and an address book, synced with your phone (CalDAV and CardDAV).",
+  "author": "Attic",
+  "permissions": ["full"],
+  "server": { "command": ["node", "server.mjs"], "paths": ["/calendars", "/.well-known/caldav", "/.well-known/carddav"] },
+  "contributes": { "pages": [
+    { "id": "calendar", "title": "Calendar", "entry": "calendar.html" },
+    { "id": "contacts", "title": "Contacts", "entry": "contacts.html" }
+  ] }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); } form { display: grid; gap: 14px; max-width: 34em; } label { display: grid; gap: 4px; }
+  input, textarea { font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); } button { justify-self: start; font: inherit; padding: 7px 14px; border: 0; border-radius: 8px; background: var(--attic-accent); color: var(--attic-on-accent); }
+  .muted { color: var(--attic-muted); } .error { color: #c0392b; }
+</style>
+<p>People in the directory will sign in with their usual name and password. Their Attic account is created the first time.</p>
+<form>
+  <label>Address<input name="url" placeholder="ldaps://directory.example.org" required><span class="error" hidden>With ldap://, passwords travel in the clear. Prefer ldaps://.</span></label>
+  <label>Where to look for people<input name="base" placeholder="ou=people,dc=example,dc=org" required></label>
+  <label>Name field (some directories use sAMAccountName)<input name="attribute" value="uid" required></label>
+  <label>Search account, if the directory needs one<input name="user" placeholder="cn=reader,dc=example,dc=org" autocomplete="off"></label>
+  <label>Its password<input name="password" type="password" autocomplete="new-password"></label>
+  <label>The directory’s certificate, if it is self-signed (PEM)<textarea name="ca" rows="3"></textarea></label>
+  <button>Check and save</button><p role="status" class="muted"></p>
+</form>
+<script>
+  const f = document.querySelector("form"), say = (t) => { document.querySelector("[role=status]").textContent = t; };
+  const clear = () => { f.querySelector(".error").hidden = !f.url.value.startsWith("ldap://"); };
+  f.url.oninput = clear;
+  const config = async (options) => { const r = await fetch("/apps/ldap/config", options), d = await r.json(); if (!r.ok) throw new Error(d.error); return d; };
+  config().then((c) => { for (const k of ["url", "base", "attribute", "user", "ca"]) f[k].value = c[k]; if (c.hasPassword) f.password.placeholder = "Saved. Leave empty to keep it."; clear(); }, (e) => say(e.message));
+  f.onsubmit = async (e) => {
+    e.preventDefault(); say("Checking…");
+    try { await config({ method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(f))) }); say("The directory answers. All set."); }
+    catch (e) { say(e.message); }
+  };
+</script>

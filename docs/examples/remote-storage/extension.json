@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "name": "Remote storage",
+  "version": "1.0.0",
+  "description": "Shows S3-compatible storage as a folder in Attic, without downloading everything.",
+  "author": "Attic",
+  "permissions": ["full"],
+  "server": { "command": ["node", "server.mjs"] },
+  "contributes": { "pages": [{ "id": "storage", "title": "Remote storage", "entry": "index.html" }] }
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<script src="/sdk/v1.js"></script>
+<style>
+  body { margin: 0; padding: 16px 32px 32px; font: 14px/1.5 system-ui; color: var(--attic-text); background: var(--attic-background); } form { display: grid; gap: 14px; max-width: 34em; } label { display: grid; gap: 4px; }
+  input { font: inherit; color: inherit; padding: 7px 10px; border: 1px solid var(--attic-border); border-radius: 8px; background: var(--attic-background); } button { justify-self: start; font: inherit; padding: 7px 14px; border: 0; border-radius: 8px; background: var(--attic-accent); color: var(--attic-on-accent); }
+  .muted { color: var(--attic-muted); } code { user-select: all; padding: 2px 6px; border-radius: 6px; background: var(--attic-surface); overflow-wrap: anywhere; }
+</style>
+<p>In your sign-in service, create a web application and give it this return address: <code id="back"></code></p>
+<form>
+  <label>Service address<input name="issuer" type="url" placeholder="https://login.example.org/realms/office" required></label>
+  <label>Application ID<input name="clientId" required autocomplete="off"></label>
+  <label>Secret de l’application<input name="clientSecret" type="password" autocomplete="new-password"></label>
+  <button>Check and save</button><p role="status" class="muted"></p>
+</form>
+<script>
+  const f = document.querySelector("form"), say = (t) => { document.querySelector("[role=status]").textContent = t; };
+  document.querySelector("#back").textContent = `${location.origin}/apps/sso/callback`;
+  const config = async (options) => { const r = await fetch("/apps/sso/config", options), d = await r.json(); if (!r.ok) throw new Error(d.error); return d; };
+  config().then((c) => { f.issuer.value = c.issuer; f.clientId.value = c.clientId; if (c.hasSecret) f.clientSecret.placeholder = "Saved. Leave empty to keep it."; }, (e) => say(e.message));
+  f.onsubmit = async (e) => {
+    e.preventDefault(); say("Checking…");
+    try { await config({ method: "POST", body: JSON.stringify({ ...Object.fromEntries(new FormData(f)), origin: location.origin }) }); say("All set. The button is on the sign-in screen."); }
+    catch (e) { say(e.message); }
+  };
+</script>

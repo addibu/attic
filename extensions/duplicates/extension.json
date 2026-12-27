@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "name": "Duplicates",
+  "version": "1.0.0",
+  "description": "Finds files with identical content and frees up space.",
+  "author": "Attic",
+  "permissions": ["files:read", "files:write"],
+  "contributes": {
+    "pages": [{ "id": "duplicates", "title": "Duplicates", "entry": "index.html" }]
+  },
+  "translations": {
+    "fr": {
+      "Duplicates": "Doublons",
+      "Finds files with identical content and frees up space.": "Trouve les fichiers au contenu identique et libère de la place."
+    }
+  }
+}

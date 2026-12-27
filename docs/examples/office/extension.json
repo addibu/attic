@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "name": "Office",
+  "version": "1.0.0",
+  "description": "Edit documents, spreadsheets and presentations together, with your own office server.",
+  "author": "Attic",
+  "permissions": ["full"],
+  "server": { "command": ["node", "server.mjs"] },
+  "contributes": {
+    "viewers": [{ "id": "document", "title": "Document", "entry": "document.html", "fileTypes": [".odt", ".ods", ".odp", ".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt", ".rtf"] }],
+    "pages": [{ "id": "settings", "title": "Office", "entry": "index.html" }]
+  }
+}

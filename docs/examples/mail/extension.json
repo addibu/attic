@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "name": "Mail",
+  "version": "1.0.0",
+  "description": "Read and send your email (IMAP and SMTP), and store attachments in Attic.",
+  "author": "Attic",
+  "permissions": ["full"],
+  "server": { "command": ["node", "server.mjs"] },
+  "contributes": { "pages": [{ "id": "mail", "title": "Mail", "entry": "index.html" }] }
+}

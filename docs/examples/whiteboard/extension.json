@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "name": "Task board",
+  "version": "1.0.0",
+  "description": "Tasks shared by several people, in three columns.",
+  "author": "Attic",
+  "permissions": ["spaces"],
+  "contributes": { "pages": [{ "id": "tasks", "title": "Tasks", "entry": "index.html" }] }
+}
